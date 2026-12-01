@@ -2170,9 +2170,17 @@
         const prevTab = computed(() => currentTabIndex.value > 0 ? tabs[currentTabIndex.value - 1] : null);
         const nextTab = computed(() => currentTabIndex.value < tabs.length - 1 ? tabs[currentTabIndex.value + 1] : null);
 
-        const selectTab = (tabId) => {
+        const selectTab = (tabId, updateHash = true) => {
+          if (!tabs.some(t => t.id === tabId)) return;
           activeTab.value = tabId;
           isMobileMenuOpen.value = false;
+          if (updateHash && window.location.hash !== '#' + tabId) {
+            try {
+              history.pushState(null, '', '#' + tabId);
+            } catch (e) {
+              window.location.hash = tabId;
+            }
+          }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
@@ -2591,7 +2599,7 @@
 
         const filesViewMode = ref('artifacts');
         const libraryBooks = ref([]);
-        const libraryTotal = ref(471);
+        const libraryTotal = ref(0);
         const libraryFiltered = ref(0);
         const libraryCategories = ref([]);
         const libraryDomain = ref('');
@@ -2702,6 +2710,16 @@
         };
 
         onMounted(() => {
+          const syncFromHash = () => {
+            const h = window.location.hash.replace(/^#/, '').trim();
+            if (h && tabs.some(t => t.id === h) && activeTab.value !== h) {
+              selectTab(h, false);
+            }
+          };
+          syncFromHash();
+          window.addEventListener('hashchange', syncFromHash);
+          window.addEventListener('popstate', syncFromHash);
+
           const updateScrollProgress = () => {
             const docH = document.documentElement.scrollHeight - window.innerHeight;
             scrollProgress.value = docH > 0 ? Math.min(100, Math.round((window.scrollY / docH) * 100)) : 0;
